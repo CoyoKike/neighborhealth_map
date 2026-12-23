@@ -125,6 +125,7 @@ window.RS_CONFIG = {
   <span class="who" id="rsWho"></span>
   <a class="btn ghost" id="rsReview" href="review.html" hidden>Listings</a>
   <a class="btn ghost" id="rsTeam" href="team-edit.html" hidden>Team page</a>
+  <a class="btn ghost" id="rsStories" href="stories-edit.html" hidden>Stories</a>
   <a class="btn ghost" id="rsUsers" href="users.html" hidden>Accounts</a>
   <button class="btn ghost" id="rsRefresh" type="button" hidden>Reload</button>
   <button class="btn ghost" id="rsOut" type="button" hidden>Sign out</button>
@@ -241,6 +242,7 @@ window.RS_CONFIG = {
   function chrome(on) {
     el.who.textContent = on && NH.user ? NH.user.name + ' · ' + NH.user.role : '';
     el.review.hidden = el.team.hidden = el.out.hidden = el.refresh.hidden = !on;
+    document.getElementById('rsStories').hidden = !on;
     // The link is a convenience, not a gate — users.html and the api both
     // check the role themselves.
     el.users.hidden = !(on && NH.user && NH.user.role === 'admin');

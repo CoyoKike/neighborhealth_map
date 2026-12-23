@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Stories — NeighborHealth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="editor.css">
+<script src="config.js"></script>
+<script src="stories/config.js"></script>
+<script src="api.js"></script>
+<script src="signin.js"></script>
+<style>
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.quote { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 14px; }
+.orig { margin: 0 0 16px; } .orig summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+
+<body>
+
+<div class="bar">
+  <img class="brand" src="logo.png" alt="NeighborHealth" width="543" height="90">
+  <div>
+    <h1>Stories</h1>
+    <div class="sub">patient stories for the website</div>
+  </div>
+  <div class="spacer"></div>
+  <span class="who" id="stWho"></span>
+  <a class="btn ghost" id="stReview" href="review.html" hidden>Listings</a>
+  <a class="btn ghost" id="stRes" href="resources.html" hidden>All resources</a>
+  <a class="btn ghost" id="stTeam" href="team-edit.html" hidden>Team page</a>
+  <a class="btn ghost" id="stUsers" href="users.html" hidden>Accounts</a>
+  <button class="btn ghost" id="stRefresh" type="button" hidden>Refresh</button>
+  <button class="btn ghost" id="stOut" type="button" hidden>Sign out</button>
+</div>
+
+<div class="wrap">
+  <div class="state" id="stState"><h2>Loading…</h2></div>
+  <div id="stMain" hidden>
+    <div class="tabs" id="stTabs" role="group" aria-label="Show"></div>
+    <p class="note" id="stSaid" role="status"></p>
+    <div id="stList"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var esc = NHUI.esc;
+  var $ = function (id) { return document.getElementById(id); };
+  var all = [], show = 'review';
+  var TABS = [['review', 'To review', 'No stories waiting for review.'],
+              ['live', 'Published', 'No published stories.'],
+              ['team', 'Team only', 'No team only stories.']];
+
+  function state(title, body, btn, onBtn) {
+    $('stMain').hidden = true;
+    NHUI.state($('stState'), title, body, btn, onBtn);
+  }
+  function trouble(err) {
+    if (err.auth) { all = []; $('stList').innerHTML = ''; $('stMain').hidden = true; chrome(false); start(); return; }
+    state('Something went wrong', err.message, 'Try again', load);
+  }
+  function chrome(on) {
+    $('stWho').textContent = on && NH.user ? NH.user.name + ' · ' + NH.user.role : '';
+    ['stReview', 'stRes', 'stTeam', 'stRefresh', 'stOut'].forEach(function (id) { $(id).hidden = !on; });
+    $('stUsers').hidden = !(on && NH.user && NH.user.role === 'admin');
+  }
+  function start() {
+    NH.configure({ url: (window.NH_CONFIG_API || {}).API_URL });
+    NHUI.gate($('stState'), { title: 'Stories', blurb: 'Sign in to review patient stories.' },
+      function () { chrome(true); load(); });
+  }
+  // Stories go straight between this page and the Google Form. The staff app only confirms the sign-in.
+  function forms(action, data) {
+    var body = new URLSearchParams(Object.assign({ action: action, token: NH.token || '' }, data));
+    return fetch(window.STORY_ENDPOINT, { method: 'POST', body: body })
+      .then(function (r) { return r.json(); })
+      .catch(function () { throw new Error('The form did not answer. Please try again.'); })
+      .then(function (j) {
+        if (j.ok) return j;
+        var e = new Error(j.error);
+        if (j.auth === false) { e.auth = true; return NH.logout().then(function () { throw e; }); }
+        throw e;
+      });
+  }
+  function load() {
+    state('Loading stories…', '');
+    forms('list').then(function (j) {
+      all = j.stories;
+      $('stState').hidden = true;
+      $('stMain').hidden = false;
+      $('stSaid').textContent = '';
+      draw();
+    }).catch(trouble);
+  }
+
+  function group(s) { return s.published ? 'live' : s.agreed ? 'review' : 'team'; }
+
+  function draw() {
+    $('stTabs').innerHTML = TABS.map(function (t) {
+      var n = all.filter(function (s) { return group(s) === t[0]; }).length;
+      return '<button type="button" class="btn' + (t[0] === show ? '' : ' ghost') + '" data-tab="' + t[0] +
+             '" aria-pressed="' + (t[0] === show) + '">' + t[1] + ' (' + n + ')</button>';
+    }).join('');
+    var now = all.filter(function (s) { return group(s) === show; });
+    $('stList').innerHTML = now.map(card).join('') ||
+      '<p>' + TABS.filter(function (t) { return t[0] === show; })[0][2] + '</p>';
+  }
+
+  function card(s) {
+    var top = '<div class="card-head"><h3>' + esc(s.date) + '</h3><span class="when">' +
+      (s.agreed ? 'Agreed to publish' : 'Did not agree to publish') + '</span></div>';
+    if (!s.agreed) {
+      return '<div class="card">' + top + '<p class="quote">' + esc(s.story) + '</p>' +
+        (s.name ? '<b>' + esc(s.name) + '</b>' : '') + '</div>';
+    }
+    return '<form class="card" data-id="' + s.id + '">' + top +
+      '<div class="f"><label for="t' + s.id + '">Story</label><textarea id="t' + s.id +
+        '" name="story" rows="7" maxlength="5000" required>\n' + esc(s.story) + '</textarea>' +
+        '<div class="hint">The original response is always kept in the form.</div></div>' +
+      (s.original ? '<details class="orig"><summary>Original response</summary><p class="quote">' + esc(s.original) + '</p></details>' : '') +
+      '<div class="f"><label for="n' + s.id + '">Name shown on the website</label><input id="n' + s.id +
+        '" name="who" type="text" maxlength="100" autocomplete="off" value="' + esc(s.name) + '">' +
+        '<div class="hint">Leave blank to show no name.</div></div>' +
+      '<div class="acts">' + (s.published
+        ? '<button class="btn stop" value="no">Unpublish</button><button class="btn go" value="yes">Save changes</button>'
+        : '<button class="btn ghost" value="no">Save without publishing</button><button class="btn go" value="yes">Publish</button>') +
+      '<span class="note" role="alert"></span></div></form>';
+  }
+
+  $('stTabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tab]');
+    if (!b) return;
+    show = b.dataset.tab;
+    $('stSaid').textContent = '';
+    draw();
+    $('stTabs').querySelector('[aria-pressed="true"]').focus();
+  });
+
+  $('stList').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, s = all.filter(function (x) { return x.id === f.dataset.id; })[0];
+    var publish = e.submitter && e.submitter.value === 'yes', was = s.published;
+    var story = f.elements.story.value.trim(), name = f.elements.who.value.trim();
+    var note = f.querySelector('.note'), btns = f.querySelectorAll('button');
+    btns.forEach(function (b) { b.disabled = true; });
+    note.className = 'note';
+    note.textContent = 'Saving…';
+    forms('save', { id: s.id, story: story, name: name, publish: publish ? 'yes' : 'no' }).then(function (j) {
+      s.story = story; s.name = name; s.published = publish; s.original = j.original;
+      draw();
+      $('stSaid').textContent = publish && !was ? 'The story is on the website.'
+        : was && !publish ? 'The story is unpublished.' : 'Changes saved.';
+    }).catch(function (err) {
+      if (err.auth) return trouble(err);
+      btns.forEach(function (b) { b.disabled = false; });
+      note.className = 'note bad';
+      note.textContent = err.message;
+    });
+  });
+
+  $('stRefresh').addEventListener('click', load);
+  $('stOut').addEventListener('click', function () {
+    NH.logout().then(function () { all = []; $('stList').innerHTML = ''; chrome(false); $('stMain').hidden = true; start(); });
+  });
+  start();
+})();
+</script>
+
+</body>
+</html>

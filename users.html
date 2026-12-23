@@ -40,6 +40,7 @@
   <a class="btn ghost" id="usReview" href="review.html" hidden>Listings</a>
   <a class="btn ghost" id="usRes" href="resources.html" hidden>All resources</a>
   <a class="btn ghost" id="usTeam" href="team-edit.html" hidden>Team page</a>
+  <a class="btn ghost" id="usStories" href="stories-edit.html" hidden>Stories</a>
   <button class="btn ghost" id="usOut" type="button" hidden>Sign out</button>
 </div>
 
@@ -162,6 +163,7 @@
   function chrome(on) {
     el.who.textContent = on && NH.user ? NH.user.name + ' · ' + NH.user.role : '';
     el.review.hidden = el.team.hidden = el.out.hidden = !on;
+    document.getElementById('usStories').hidden = !on;
     el.res.hidden = el.review.hidden;
   }
 

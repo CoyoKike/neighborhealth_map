@@ -101,6 +101,7 @@ window.NH = (function () {
     logout: logout,
     resume: resume,
     get user() { return session && session.user; },
+    get token() { return session && session.token; },   // stories-edit.html sends it to the form's script
     get signedIn() { return !!(session && session.token); }
   };
 })();

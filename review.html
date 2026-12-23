@@ -55,6 +55,7 @@ window.RV_CONFIG = {
   <span class="who" id="rvWho"></span>
   <a class="btn ghost" id="rvRes" href="resources.html" hidden>All resources</a>
   <a class="btn ghost" id="rvTeam" href="team-edit.html" hidden>Team page</a>
+  <a class="btn ghost" id="rvStories" href="stories-edit.html" hidden>Stories</a>
   <a class="btn ghost" id="rvUsers" href="users.html" hidden>Accounts</a>
   <button class="btn ghost" id="rvRefresh" type="button" hidden>Refresh</button>
   <button class="btn ghost" id="rvOut" type="button" hidden>Sign out</button>
@@ -101,6 +102,7 @@ window.RV_CONFIG = {
   function chrome(on) {
     el.who.textContent = on && NH.user ? NH.user.name + ' · ' + NH.user.role : '';
     el.team.hidden = el.res.hidden = el.out.hidden = el.refresh.hidden = !on;
+    document.getElementById('rvStories').hidden = !on;
     // The link is a convenience, not a gate — users.html and the api both
     // check the role themselves.
     el.users.hidden = !(on && NH.user && NH.user.role === 'admin');
