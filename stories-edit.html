@@ -100,7 +100,8 @@
     }).catch(trouble);
   }
 
-  function group(s) { return s.published ? 'live' : s.agreed ? 'review' : 'team'; }
+  // s.stay: permission was just added, so the story stays on this tab to be edited and published.
+  function group(s) { return s.published ? 'live' : s.agreed && !s.stay ? 'review' : 'team'; }
 
   function draw() {
     $('stTabs').innerHTML = TABS.map(function (t) {
@@ -122,7 +123,7 @@
         '<div class="acts"><button class="btn ghost" type="button" data-ask>Patient gave permission to publish</button></div>' +
         '<div data-sure hidden><p tabindex="-1">Did the patient tell you this story can go on the website?</p>' +
         '<div class="acts"><button class="btn ghost" type="button" data-cancel>Cancel</button>' +
-        '<button class="btn go" value="agree">Yes, move to To review</button><span class="note" role="alert"></span></div></div></form>';
+        '<button class="btn go" value="agree">Yes</button><span class="note" role="alert"></span></div></div></form>';
     }
     return '<form class="card" data-id="' + s.id + '">' + top +
       '<div class="f"><label for="t' + s.id + '">Story</label><textarea id="t' + s.id +
@@ -142,6 +143,7 @@
     var b = e.target.closest('[data-tab]');
     if (!b) return;
     show = b.dataset.tab;
+    all.forEach(function (s) { s.stay = false; });
     $('stSaid').textContent = '';
     draw();
     $('stTabs').querySelector('[aria-pressed="true"]').focus();
@@ -187,10 +189,10 @@
     note.textContent = 'Saving…';
     forms('agree', { id: s.id }).then(function (j) {
       s.agreed = true; s.published = false; s.original = j.original;
-      show = 'review';
+      s.stay = true;
       draw();
-      $('stSaid').textContent = 'Permission saved. The story is not on the website until you publish it.';
-      $('stTabs').querySelector('[aria-pressed="true"]').focus();
+      $('stSaid').textContent = 'Permission saved. Edit the story if needed, then press Publish.';
+      document.getElementById('t' + s.id).focus();
     }).catch(function (err) {
       if (err.auth) return trouble(err);
       btns.forEach(function (b) { b.disabled = false; });
