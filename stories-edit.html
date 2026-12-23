@@ -117,8 +117,12 @@
     var top = '<div class="card-head"><h3>' + esc(s.date) + '</h3><span class="when">' +
       (s.agreed ? 'Agreed to publish' : 'Did not agree to publish') + '</span></div>';
     if (!s.agreed) {
-      return '<div class="card">' + top + '<p class="quote">' + esc(s.story) + '</p>' +
-        (s.name ? '<b>' + esc(s.name) + '</b>' : '') + '</div>';
+      return '<form class="card" data-id="' + s.id + '">' + top + '<p class="quote">' + esc(s.story) + '</p>' +
+        (s.name ? '<p><b>' + esc(s.name) + '</b></p>' : '') +
+        '<div class="acts"><button class="btn ghost" type="button" data-ask>Patient gave permission to publish</button></div>' +
+        '<div data-sure hidden><p tabindex="-1">Did the patient tell you this story can go on the website?</p>' +
+        '<div class="acts"><button class="btn ghost" type="button" data-cancel>Cancel</button>' +
+        '<button class="btn go" value="agree">Yes, move to To review</button><span class="note" role="alert"></span></div></div></form>';
     }
     return '<form class="card" data-id="' + s.id + '">' + top +
       '<div class="f"><label for="t' + s.id + '">Story</label><textarea id="t' + s.id +
@@ -143,9 +147,20 @@
     $('stTabs').querySelector('[aria-pressed="true"]').focus();
   });
 
+  // "Patient gave permission" asks once more before anything changes.
+  $('stList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ask], [data-cancel]');
+    if (!b) return;
+    var f = b.closest('form'), ask = b.hasAttribute('data-ask'), open = f.querySelector('[data-ask]');
+    open.parentNode.hidden = ask;
+    f.querySelector('[data-sure]').hidden = !ask;
+    (ask ? f.querySelector('[data-sure] p') : open).focus();
+  });
+
   $('stList').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.target, s = all.filter(function (x) { return x.id === f.dataset.id; })[0];
+    if (!s.agreed) return addPermission(f, s);
     var publish = e.submitter && e.submitter.value === 'yes', was = s.published;
     var story = f.elements.story.value.trim(), name = f.elements.who.value.trim();
     var note = f.querySelector('.note'), btns = f.querySelectorAll('button');
@@ -164,6 +179,25 @@
       note.textContent = err.message;
     });
   });
+
+  function addPermission(f, s) {
+    var note = f.querySelector('.note'), btns = f.querySelectorAll('button');
+    btns.forEach(function (b) { b.disabled = true; });
+    note.className = 'note';
+    note.textContent = 'Saving…';
+    forms('agree', { id: s.id }).then(function (j) {
+      s.agreed = true; s.published = false; s.original = j.original;
+      show = 'review';
+      draw();
+      $('stSaid').textContent = 'Permission saved. The story is not on the website until you publish it.';
+      $('stTabs').querySelector('[aria-pressed="true"]').focus();
+    }).catch(function (err) {
+      if (err.auth) return trouble(err);
+      btns.forEach(function (b) { b.disabled = false; });
+      note.className = 'note bad';
+      note.textContent = err.message;
+    });
+  }
 
   $('stRefresh').addEventListener('click', load);
   $('stOut').addEventListener('click', function () {
