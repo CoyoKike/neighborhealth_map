@@ -56,6 +56,7 @@
   var all = [], show = 'review';
   var TABS = [['review', 'To review', 'No stories waiting for review.'],
               ['live', 'Published', 'No published stories.'],
+              ['events', 'Events and partners only', 'No stories for events and partners only.'],
               ['team', 'Share with team only', 'No stories to share with team only.']];
 
   function state(title, body, btn, onBtn) {
@@ -101,7 +102,7 @@
   }
 
   // s.stay: permission was just added, so the story stays on this tab to be edited and published.
-  function group(s) { return s.published ? 'live' : s.agreed && !s.stay ? 'review' : 'team'; }
+  function group(s) { return s.published ? 'live' : s.agreed && !s.stay ? 'review' : s.events ? 'events' : 'team'; }
 
   function draw() {
     $('stTabs').innerHTML = TABS.map(function (t) {
@@ -116,27 +117,30 @@
 
   function card(s) {
     var top = '<div class="card-head"><h3>' + esc(s.date) + '</h3><span class="when">' +
-      (s.agreed ? 'Agreed to publish' : 'Did not agree to publish') + '</span></div>';
-    if (!s.agreed) {
+      'Website: ' + (s.agreed ? 'Yes' : 'No') + ' · Events and partners: ' + (s.events ? 'Yes' : 'No') + '</span></div>';
+    var ask = '<button class="btn ghost" type="button" data-ask>Patient gave permission to publish</button>';
+    var sure = '<div data-sure hidden><p tabindex="-1">Did the patient tell you this story can go on the website?</p>' +
+      '<div class="acts"><button class="btn ghost" type="button" data-cancel>Cancel</button>' +
+      '<button class="btn go" value="agree">Yes</button><span class="note" role="alert"></span></div></div>';
+    if (!s.agreed && !s.events) {
       return '<form class="card" data-id="' + s.id + '">' + top + '<p class="quote">' + esc(s.story) + '</p>' +
         (s.name ? '<p><b>' + esc(s.name) + '</b></p>' : '') +
-        '<div class="acts"><button class="btn ghost" type="button" data-ask>Patient gave permission to publish</button></div>' +
-        '<div data-sure hidden><p tabindex="-1">Did the patient tell you this story can go on the website?</p>' +
-        '<div class="acts"><button class="btn ghost" type="button" data-cancel>Cancel</button>' +
-        '<button class="btn go" value="agree">Yes</button><span class="note" role="alert"></span></div></div></form>';
+        '<div class="acts">' + ask + '</div>' + sure + '</form>';
     }
     return '<form class="card" data-id="' + s.id + '">' + top +
       '<div class="f"><label for="t' + s.id + '">Story</label><textarea id="t' + s.id +
         '" name="story" rows="7" maxlength="5000" required>\n' + esc(s.story) + '</textarea>' +
         '<div class="hint">The original response is always kept in the form.</div></div>' +
       (s.original ? '<details class="orig"><summary>Original response</summary><p class="quote">' + esc(s.original) + '</p></details>' : '') +
-      '<div class="f"><label for="n' + s.id + '">Name shown on the website</label><input id="n' + s.id +
+      '<div class="f"><label for="n' + s.id + '">Name shown ' + (s.agreed ? 'on the website' : 'with the story') + '</label><input id="n' + s.id +
         '" name="who" type="text" maxlength="100" autocomplete="off" value="' + esc(s.name) + '">' +
         '<div class="hint">Leave blank to show no name.</div></div>' +
-      '<div class="acts">' + (s.published
+      '<div class="acts">' + (!s.agreed
+        ? '<button class="btn go" value="no">Save changes</button>' + ask
+        : s.published
         ? '<button class="btn stop" value="no">Unpublish</button><button class="btn go" value="yes">Save changes</button>'
         : '<button class="btn ghost" value="no">Save without publishing</button><button class="btn go" value="yes">Publish</button>') +
-      '<span class="note" role="alert"></span></div></form>';
+      '<span class="note" role="alert"></span></div>' + (s.agreed ? '' : sure) + '</form>';
   }
 
   $('stTabs').addEventListener('click', function (e) {
@@ -162,7 +166,7 @@
   $('stList').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.target, s = all.filter(function (x) { return x.id === f.dataset.id; })[0];
-    if (!s.agreed) return addPermission(f, s);
+    if (e.submitter && e.submitter.value === 'agree') return addPermission(f, s);
     var publish = e.submitter && e.submitter.value === 'yes', was = s.published;
     var story = f.elements.story.value.trim(), name = f.elements.who.value.trim();
     var note = f.querySelector('.note'), btns = f.querySelectorAll('button');
@@ -183,7 +187,8 @@
   });
 
   function addPermission(f, s) {
-    var note = f.querySelector('.note'), btns = f.querySelectorAll('button');
+    var story = f.elements.story && f.elements.story.value, name = f.elements.who && f.elements.who.value;
+    var note = f.querySelector('[data-sure] .note'), btns = f.querySelectorAll('button');
     btns.forEach(function (b) { b.disabled = true; });
     note.className = 'note';
     note.textContent = 'Saving…';
@@ -192,7 +197,9 @@
       s.stay = true;
       draw();
       $('stSaid').textContent = 'Permission saved. Edit the story if needed, then press Publish.';
-      document.getElementById('t' + s.id).focus();
+      var t = $('t' + s.id);
+      if (story) { t.value = story; $('n' + s.id).value = name; } // keep edits that were not saved yet
+      t.focus();
     }).catch(function (err) {
       if (err.auth) return trouble(err);
       btns.forEach(function (b) { b.disabled = false; });
